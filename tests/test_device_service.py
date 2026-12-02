@@ -3,7 +3,9 @@ from datetime import timezone
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
 
+import app.main as main_module
 from app.main import app
 from app.models import DeviceCreate
 from app.repositories.device_repository import InMemoryDeviceRepository
@@ -32,11 +34,14 @@ def device():
 
 
 @pytest.fixture
-def client(service):
+def client(service, tmp_path, monkeypatch):
+    engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
+    monkeypatch.setattr(main_module, "engine", engine)
     app.dependency_overrides[get_service] = lambda: service
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    engine.dispose()
 
 
 def test_registration(service, device):

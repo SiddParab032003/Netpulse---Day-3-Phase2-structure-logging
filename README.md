@@ -83,6 +83,23 @@ python -m examples.sqlite_crud_demo
 
 This demonstration never touches the application's database; there is no public delete endpoint.
 
+## Request tracing and logs
+
+NetPulse writes application events as one JSON object per line to standard output. Uvicorn startup and access logs remain plain text. An event includes `event`, `level`, `timestamp`, and, for HTTP requests, `request_id`; business events also include a safe `device_id`. A request ID identifies one HTTP request, while a device ID identifies the device across requests.
+
+Every response includes `X-Request-ID`. Supply a value of 1-64 ASCII letters, numbers, underscores, or hyphens, or NetPulse generates one. For example, after registering a fresh online device:
+
+```bash
+curl -i -X PATCH 'http://127.0.0.1:8000/devices/RTR-401/status' \
+  -H 'Content-Type: application/json' \
+  -H 'X-Request-ID: lab-trace-401' \
+  -d '{"status":"offline"}'
+```
+
+Search the console for `lab-trace-401` to connect `device_status_changed`, `offline_alert_created`, and `request_completed`. The completion event contains the HTTP method, route path, status, and elapsed milliseconds. Business events describe work staged during a request; check its completion status to confirm the transaction succeeded. INFO records normal workflow, WARNING records handled 404/409 domain errors, and ERROR records unexpected failures with a sanitized stack trace.
+
+Do not log request bodies, credentials, personal data, or connection URLs. The redaction processor masks top-level fields named `password`, `token`, `api_key`, `authorization`, or `secret`, regardless of case; it is a last-resort safety net and does not inspect nested structures. Avoid putting secrets in URL paths or exception messages: Uvicorn's own access and exception logs are separate from application JSON logs and may include them.
+
 ## Tests
 
 ```bash

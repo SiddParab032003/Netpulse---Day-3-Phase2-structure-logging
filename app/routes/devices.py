@@ -1,13 +1,16 @@
 from fastapi import APIRouter, Depends, status
 from starlette.concurrency import run_in_threadpool
+import structlog
 
 from app.db.database import get_session
+from app.logging_config import safe_device_id
 from app.models import AlertResponse, DeviceCreate, DeviceResponse, DeviceSummary, ProbeResponse, StatusUpdate
 from app.repositories.sqlalchemy_device_repository import SQLAlchemyDeviceRepository
 from app.services.device_service import DeviceService
 from app.services.probe import simulate_device_probe
 
 router = APIRouter()
+logger = structlog.get_logger("netpulse.routes")
 
 
 def get_service(session=Depends(get_session, scope="function")) -> DeviceService:
@@ -21,6 +24,7 @@ def get_service(session=Depends(get_session, scope="function")) -> DeviceService
     responses={409: {"description": "Device ID already exists"}},
 )
 def register_device(device: DeviceCreate, service: DeviceService = Depends(get_service)):
+    logger.info("device_registration_requested", device_id=safe_device_id(device.device_id))
     return service.register(device)
 
 
